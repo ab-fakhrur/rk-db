@@ -2,13 +2,13 @@ module github.com/rookie-ninja/rk-demo
 
 go 1.18
 
-replace github.com/rookie-ninja/rk-db/redis => ../
+replace github.com/ab-fakhrur/rk-db/redis => ../
 
 require (
 	github.com/gin-gonic/gin v1.8.1
 	github.com/redis/go-redis/v9 v9.0.5
 	github.com/rookie-ninja/rk-boot/v2 v2.2.19
-	github.com/rookie-ninja/rk-db/redis v0.0.0-00010101000000-000000000000
+	github.com/ab-fakhrur/rk-db/redis v0.0.0-00010101000000-000000000000
 	github.com/rookie-ninja/rk-gin/v2 v2.2.20
 )
 

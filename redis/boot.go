@@ -11,11 +11,12 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"github.com/redis/go-redis/v9"
-	"github.com/rookie-ninja/rk-entry/v2/entry"
-	"go.uber.org/zap"
 	"strings"
 	"time"
+
+	"github.com/redis/go-redis/v9"
+	rkentry "github.com/rookie-ninja/rk-entry/v2/entry"
+	"go.uber.org/zap"
 )
 
 // This must be declared in order to register registration function into rk context
@@ -83,6 +84,7 @@ type BootRedisE struct {
 	RouteRandomly         bool     `yaml:"routeRandomly" json:"routeRandomly"`
 	LoggerEntry           string   `yaml:"loggerEntry" json:"loggerEntry"`
 	CertEntry             string   `yaml:"certEntry" json:"certEntry"`
+	InsecureSkipVerify    bool     `yaml:"insecureSkipVerify" json:"insecureSkipVerify"`
 }
 
 // ToRedisUniversalOptions convert BootConfigRedis to redis.UniversalOptions
@@ -195,6 +197,7 @@ func RegisterRedisEntryYAML(raw []byte) map[string]rkentry.Entry {
 			WithDescription(element.Description),
 			WithUniversalOption(universalOpt),
 			WithCertEntry(certEntry),
+			WithInsecureSkipVerify(element.InsecureSkipVerify),
 			WithLoggerEntry(rkentry.GlobalAppCtx.GetLoggerEntry(element.LoggerEntry)))
 
 		res[entry.GetName()] = entry
@@ -242,14 +245,15 @@ func RegisterRedisEntry(opts ...Option) *RedisEntry {
 
 // RedisEntry will init redis.Client with provided arguments
 type RedisEntry struct {
-	entryName        string                  `yaml:"entryName" yaml:"entryName"`
-	entryType        string                  `yaml:"entryType" yaml:"entryType"`
-	entryDescription string                  `yaml:"-" json:"-"`
-	ClientType       string                  `yaml:"clientType" json:"clientType"`
-	Opts             *redis.UniversalOptions `yaml:"-" json:"-"`
-	certEntry        *rkentry.CertEntry      `yaml:"-" json:"-"`
-	loggerEntry      *rkentry.LoggerEntry    `yaml:"-" json:"-"`
-	Client           redis.UniversalClient   `yaml:"-" json:"-"`
+	entryName          string                  `yaml:"entryName" yaml:"entryName"`
+	entryType          string                  `yaml:"entryType" yaml:"entryType"`
+	entryDescription   string                  `yaml:"-" json:"-"`
+	ClientType         string                  `yaml:"clientType" json:"clientType"`
+	Opts               *redis.UniversalOptions `yaml:"-" json:"-"`
+	certEntry          *rkentry.CertEntry      `yaml:"-" json:"-"`
+	loggerEntry        *rkentry.LoggerEntry    `yaml:"-" json:"-"`
+	Client             redis.UniversalClient   `yaml:"-" json:"-"`
+	insecureSkipVerify bool                    `yaml:"-" json:"-"`
 }
 
 // Bootstrap RedisEntry
@@ -279,7 +283,20 @@ func (entry *RedisEntry) Bootstrap(ctx context.Context) {
 	entry.loggerEntry.Info("Bootstrap RedisEntry", fields...)
 
 	if entry.IsTlsEnabled() {
-		entry.Opts.TLSConfig = &tls.Config{Certificates: []tls.Certificate{*entry.certEntry.Certificate}}
+		entry.Opts.TLSConfig = &tls.Config{
+			Certificates:       make([]tls.Certificate, 0),
+			InsecureSkipVerify: entry.insecureSkipVerify,
+		}
+
+		if entry.certEntry.Certificate != nil {
+			entry.Opts.TLSConfig.Certificates = append(entry.Opts.TLSConfig.Certificates, *entry.certEntry.Certificate)
+		}
+
+		if entry.certEntry.RootCA != nil {
+			entry.Opts.TLSConfig.Certificates = append(entry.Opts.TLSConfig.Certificates, tls.Certificate{
+				Certificate: [][]byte{entry.certEntry.RootCA.Raw},
+			})
+		}
 	}
 
 	entry.Client = redis.NewUniversalClient(entry.Opts)
@@ -343,7 +360,7 @@ func (entry *RedisEntry) String() string {
 
 // IsTlsEnabled checks TLS
 func (entry *RedisEntry) IsTlsEnabled() bool {
-	return entry.certEntry != nil && entry.certEntry.Certificate != nil
+	return entry.certEntry != nil
 }
 
 // GetClient convert redis.UniversalClient to proper redis.Client
@@ -411,5 +428,11 @@ func WithLoggerEntry(entry *rkentry.LoggerEntry) Option {
 		} else {
 			m.loggerEntry = rkentry.GlobalAppCtx.GetLoggerEntryDefault()
 		}
+	}
+}
+
+func WithInsecureSkipVerify(skip bool) Option {
+	return func(entry *RedisEntry) {
+		entry.insecureSkipVerify = skip
 	}
 }

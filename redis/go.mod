@@ -1,4 +1,4 @@
-module github.com/rookie-ninja/rk-db/redis
+module github.com/ab-fakhrur/rk-db/redis
 
 go 1.18
 

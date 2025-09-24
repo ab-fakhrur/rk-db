@@ -6,10 +6,10 @@ package main
 
 import (
 	"context"
+	"github.com/ab-fakhrur/rk-db/redis"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"github.com/rookie-ninja/rk-boot/v2"
-	"github.com/rookie-ninja/rk-db/redis"
 	"github.com/rookie-ninja/rk-gin/v2/boot"
 	"net/http"
 	"time"
